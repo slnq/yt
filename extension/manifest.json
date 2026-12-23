@@ -14,7 +14,8 @@
     {
       "matches": [
         "http://localhost/*",
-        "http://127.0.0.1/*"
+        "http://127.0.0.1/*",
+        "https://slnq.github.io/yt/*"
       ],
       "js": [
         "content.js"
@@ -35,7 +36,8 @@
   "description": "YouTube動画ページ内のパネルから区間を指定して区間プレイヤーに登録します",
   "host_permissions": [
     "https://www.youtube.com/*",
-    "https://m.youtube.com/*"
+    "https://m.youtube.com/*",
+    "https://slnq.github.io/*"
   ],
   "icons": {
     "128": "icons/icon128.png",
@@ -54,5 +56,5 @@
     "scripting",
     "contextMenus"
   ],
-  "version": "1.2.2"
+  "version": "1.2.3"
 }

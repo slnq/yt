@@ -1,10 +1,11 @@
 const CONFIG_SITE_URL = 'config:siteUrl';
+const DEFAULT_SITE_URL = 'https://slnq.github.io/yt/';
 const input = document.getElementById('site-url');
 const status = document.getElementById('status');
 
 (async () => {
   const { [CONFIG_SITE_URL]: siteUrl } = await chrome.storage.local.get(CONFIG_SITE_URL);
-  if (siteUrl) input.value = siteUrl;
+  input.value = siteUrl || DEFAULT_SITE_URL;
 })();
 
 document.getElementById('btn-save').addEventListener('click', async () => {
@@ -15,7 +16,8 @@ document.getElementById('btn-save').addEventListener('click', async () => {
     status.textContent = 'http / https のURLを指定してください';
     return;
   }
-  const isLocal = ['localhost', '127.0.0.1'].includes(url.hostname);
+  const isLocal = ['localhost', '127.0.0.1'].includes(url.hostname)
+    || url.origin === new URL(DEFAULT_SITE_URL).origin;
   if (!isLocal) {
     // ユーザー操作のタイミングで、そのオリジンだけのアクセス許可を求める
     const granted = await chrome.permissions.request({ origins: [`${url.origin}/*`] });

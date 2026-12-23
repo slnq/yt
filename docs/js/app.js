@@ -835,7 +835,8 @@ $('btn-play').addEventListener('click', async () => {
   }
   if (!queue || !currentClip) { startQueue(clips, { scope: 'all' }); return; }
   await ensurePlayer();
-  if (appState === 'PLAYING' || appState === 'BUFFERING') {
+  if (appState === 'PLAYING' || appState === 'BUFFERING' ||
+      (appState === 'LOADING' && intendedPlaying)) {
     intendedPlaying = false;
     player.pauseVideo();
     try { outgoing?.player.pauseVideo(); } catch { /* noop */ }
@@ -864,6 +865,35 @@ $('btn-prev').addEventListener('click', () => {
   if (queue && !editMode) transitionTo(queue.prevManual(), { manual: true });
 });
 $('btn-play-all').addEventListener('click', () => startQueue(clips, { scope: 'all' }));
+
+// キーボード: スペース=再生/一時停止、→=次の曲、←=前の曲。
+// 入力欄・スライダー操作中とダイアログ表示中は邪魔しない。
+document.addEventListener('keydown', e => {
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  const t = e.target;
+  if (t instanceof HTMLElement &&
+      (t.matches('input, textarea, select') || t.isContentEditable)) return;
+  if (document.querySelector('dialog[open]')) return;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (t instanceof HTMLElement) t.blur();
+    $('btn-play').click();
+  } else if (e.key === 'ArrowRight') {
+    e.preventDefault();
+    $('btn-next').click();
+  } else if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    $('btn-prev').click();
+  }
+});
+// フォーカス中のボタンがスペースkeyupで二重発火しないようにする
+document.addEventListener('keyup', e => {
+  const t = e.target;
+  if (e.code !== 'Space') return;
+  if (t instanceof HTMLElement &&
+      (t.matches('input, textarea, select') || t.isContentEditable)) return;
+  e.preventDefault();
+});
 $('btn-play-selected').addEventListener('click', () => {
   startQueue(clips.filter(c => selected.has(c.id)), { scope: 'selected' });
 });

@@ -6,6 +6,14 @@
 const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 const PENDING_PREFIX = 'pending:';
 const CONFIG_SITE_URL = 'config:siteUrl';
+// 初期サイトURL。未設定ならここを使い、manifestの静的登録で連携するので
+// オプション画面でのURL設定・アクセス許可のフェーズは不要。
+const DEFAULT_SITE_URL = 'https://slnq.github.io/yt/';
+
+async function getSiteUrl() {
+  const { [CONFIG_SITE_URL]: siteUrl } = await chrome.storage.local.get(CONFIG_SITE_URL);
+  return siteUrl || DEFAULT_SITE_URL;
+}
 const BRIDGE_SCRIPT_ID = 'site-bridge';
 
 function extractVideoId(input) {
@@ -96,6 +104,9 @@ async function ensureBridge(siteUrl) {
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
     return { ok: true, note: 'localhost は静的登録済みです' };
   }
+  if (origin === new URL(DEFAULT_SITE_URL).origin) {
+    return { ok: true, note: '初期サイトは静的登録済みです' };
+  }
   const pattern = `${origin}/*`;
   const granted = await chrome.permissions.contains({ origins: [pattern] });
   if (!granted) return { ok: false, error: 'サイトへのアクセス許可がありません（オプション画面で許可してください）' };
@@ -111,8 +122,7 @@ async function ensureBridge(siteUrl) {
 }
 
 async function restoreBridge() {
-  const { [CONFIG_SITE_URL]: siteUrl } = await chrome.storage.local.get(CONFIG_SITE_URL);
-  if (siteUrl) await ensureBridge(siteUrl).catch(() => {});
+  await ensureBridge(await getSiteUrl()).catch(() => {});
   updateBadge();
 }
 chrome.runtime.onInstalled.addListener(restoreBridge);
@@ -148,13 +158,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       return sendResponse(await registerVideo(msg.url, msg.title, msg.range ?? null));
     }
     if (msg?.type === 'get-status') {
-      const { [CONFIG_SITE_URL]: siteUrl } = await chrome.storage.local.get(CONFIG_SITE_URL);
-      return sendResponse({ ok: true, pending: await pendingCount(), siteUrl: siteUrl ?? '' });
+      return sendResponse({ ok: true, pending: await pendingCount(), siteUrl: await getSiteUrl() });
     }
     if (msg?.type === 'open-site') {
-      const { [CONFIG_SITE_URL]: siteUrl } = await chrome.storage.local.get(CONFIG_SITE_URL);
-      if (siteUrl) await chrome.tabs.create({ url: siteUrl });
-      else chrome.runtime.openOptionsPage();
+      await chrome.tabs.create({ url: await getSiteUrl() });
       return sendResponse({ ok: true });
     }
     if (msg?.type === 'site-url-changed') {
@@ -174,7 +181,5 @@ chrome.action.onClicked.addListener(async tab => {
       return;
     } catch { /* パネル未注入（再読込直後など）は下へフォールスルー */ }
   }
-  const { [CONFIG_SITE_URL]: siteUrl } = await chrome.storage.local.get(CONFIG_SITE_URL);
-  if (siteUrl) await chrome.tabs.create({ url: siteUrl });
-  else chrome.runtime.openOptionsPage();
+  await chrome.tabs.create({ url: await getSiteUrl() });
 });
