@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>YouTube区間プレイヤー 設定</title>
+<style>
+  body { max-width: 640px; margin: 40px auto; padding: 0 20px; background: #212121; color: #f2f2f2;
+         font-family: system-ui, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; line-height: 1.6; }
+  input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #2e2e3a;
+          background: transparent; color: #f2f2f2; border: none; border-bottom: 1px solid rgba(255,255,255,.2); border-radius: 0; font-size: 15px; box-sizing: border-box; }
+  button { padding: 10px 22px; border-radius: 999px; border: none; background: #f2f2f2;
+           color: #161616; font-weight: 600; cursor: pointer; font-size: 15px; margin-top: 14px; }
+  .small { color: #a3a3a3; font-size: 13px; }
+  #status { margin-top: 14px; min-height: 1.5em; }
+</style>
+</head>
+<body>
+  <h1>YouTube区間プレイヤー 設定</h1>
+  <p>区間プレイヤーのWebサイトURLを設定してください。このURLのオリジンにだけ、登録データを渡すためのContent Scriptが有効になります。</p>
+  <label>サイトURL
+    <input id="site-url" type="url" placeholder="https://player.example.com/ または http://localhost:8000/">
+  </label>
+  <p class="small">※ ライブラリはサイト側（IndexedDB）に保存されます。オリジンが変わると引き継がれないため、専用ドメイン／サブドメインの利用を推奨します。移行はサイトのJSONエクスポート／インポートで行ってください。</p>
+  <button id="btn-save">保存</button>
+  <div id="status"></div>
+  <script src="options.js"></script>
+</body>
+</html>

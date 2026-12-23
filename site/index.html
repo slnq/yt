@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YouTube区間プレイヤー</title>
+<meta name="description" content="YouTube動画の任意の区間を登録し、連続再生するプレイヤー">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%23111'/%3E%3Cpath d='M38 30v40l34-20z' fill='%23f2f2f2'/%3E%3C/svg%3E">
+</head>
+<body>
+
+<!-- SVGアイコン（絵文字は端末で見た目が変わるため使わない） -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="icon-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></symbol>
+    <symbol id="icon-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.6" height="14" rx="1" fill="currentColor"/><rect x="13.9" y="5" width="3.6" height="14" rx="1" fill="currentColor"/></symbol>
+    <symbol id="icon-prev" viewBox="0 0 24 24"><rect x="5" y="5.5" width="2.4" height="13" rx="1" fill="currentColor"/><path d="M19 5.5v13L9.5 12z" fill="currentColor"/></symbol>
+    <symbol id="icon-next" viewBox="0 0 24 24"><rect x="16.6" y="5.5" width="2.4" height="13" rx="1" fill="currentColor"/><path d="M5 5.5v13L14.5 12z" fill="currentColor"/></symbol>
+    <symbol id="icon-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor"/></symbol>
+    <symbol id="icon-shuffle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h4l10 12h4"/><path d="M18 15l3 3-3 3"/><path d="M3 18h4l2.5-3"/><path d="M13.5 9L17 6h4"/><path d="M18 3l3 3-3 3"/></symbol>
+    <symbol id="icon-repeat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2.5l3.5 3.5L17 9.5"/><path d="M3.5 12.5v-1a4 4 0 0 1 4-4h13"/><path d="M7 21.5L3.5 18 7 14.5"/><path d="M20.5 11.5v1a4 4 0 0 1-4 4h-13"/></symbol>
+    <symbol id="icon-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="icon-grip" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></symbol>
+    <symbol id="icon-chevron-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 15L12 8.5L18.5 15"/></symbol>
+    <symbol id="icon-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 9L12 15.5L18.5 9"/></symbol>
+    <symbol id="icon-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 4.5l3 3L8 19l-4 1 1-4z"/></symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16"/><path d="M9.5 6V4.5A1.5 1.5 0 0 1 11 3h2a1.5 1.5 0 0 1 1.5 1.5V6"/><path d="M6.5 6.5l1 13a1.5 1.5 0 0 0 1.5 1.5h6A1.5 1.5 0 0 0 16.5 19.5l1-13"/></symbol>
+    <symbol id="icon-volume" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor" stroke="none"/><path d="M15.5 9.5a4 4 0 0 1 0 5"/><path d="M18 7a7.5 7.5 0 0 1 0 10"/></symbol>
+  </defs>
+</svg>
+<div id="mobile-bg-banner" hidden>
+  <span>スマホでバックグラウンド再生するには、ブラウザのメニューから「PC版サイト」をONにしてください（YouTube側の仕様で、モバイル表示では背面に回ると止まります）。ライブラリのデータはそのまま引き継がれます。</span>
+  <button id="btn-dismiss-banner" type="button" class="icon-btn" aria-label="閉じる"><svg class="icon" aria-hidden="true"><use href="#icon-x"></use></svg></button>
+</div>
+
+<main>
+  <section class="player-col" aria-label="プレイヤー">
+    <div id="player-wrap">
+      <div class="deck" id="deck-a"><div id="player-a"></div></div>
+      <div class="deck" id="deck-b"><div id="player-b"></div></div>
+      <div id="player-placeholder">
+        <p>クリップを選んで再生してください</p>
+        <p class="small">拡張機能でYouTube動画を登録すると「下書き」に入ります。<br>開始・終了時間を設定するとクリップになります。</p>
+      </div>
+    </div>
+
+    <div id="now-playing" class="now-playing">—</div>
+
+    <div class="progress-row">
+      <span id="time-current">0:00</span>
+      <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="区間内の再生位置">
+      <span id="time-range">0:00 – 0:00</span>
+    </div>
+
+    <div class="controls">
+      <button id="btn-prev" type="button" class="icon-btn" title="前のクリップ" aria-label="前のクリップ"><svg class="icon" aria-hidden="true"><use href="#icon-prev"></use></svg></button>
+      <button id="btn-play" type="button" class="icon-btn play-btn" title="再生 / 一時停止" aria-label="再生 / 一時停止"><svg class="icon" aria-hidden="true"><use id="btn-play-icon" href="#icon-play"></use></svg></button>
+      <button id="btn-stop" type="button" class="icon-btn" title="停止（開始位置へ戻る）" aria-label="停止"><svg class="icon" aria-hidden="true"><use href="#icon-stop"></use></svg></button>
+      <button id="btn-next" type="button" class="icon-btn" title="次のクリップ" aria-label="次のクリップ"><svg class="icon" aria-hidden="true"><use href="#icon-next"></use></svg></button>
+      <button id="btn-shuffle" type="button" class="icon-btn toggle" title="シャッフル" aria-label="シャッフル" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-shuffle"></use></svg></button>
+      <button id="btn-repeat" type="button" class="icon-btn toggle repeat-btn" title="リピート: OFF" aria-label="リピート"><svg class="icon" aria-hidden="true"><use href="#icon-repeat"></use></svg><span id="repeat-label">OFF</span></button>
+      <label class="volume"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-volume"></use></svg>
+        <input id="volume" type="range" min="0" max="100" value="100" step="1">
+        <span id="volume-label">100%</span>
+      </label>
+    </div>
+
+    <div class="fade-settings">
+      <label>フェードイン
+        <input id="fade-in" type="number" min="0" max="30" step="0.1" value="1"> 秒
+      </label>
+      <label>フェードアウト
+        <input id="fade-out" type="number" min="0" max="30" step="0.1" value="2"> 秒
+      </label>
+      <span id="player-state" class="player-state"></span>
+      <span class="fade-note">フェードは次曲と重ねる時間（クロスフェード）。例: 両方2秒なら終わり2秒前から次曲が流れ始めます</span>
+    </div>
+
+    <p id="autoplay-hint" class="hint" hidden>自動再生がブロックされたようです。再生ボタンを押してください。</p>
+  </section>
+
+  <section class="library-col" aria-label="ライブラリ">
+    <!-- 編集パネル（モーダルにしない: プレイヤーを操作しながら時間を指定するため） -->
+    <div id="edit-panel" hidden>
+      <h2 id="edit-title">区間を設定</h2>
+      <p id="edit-video-title" class="edit-video-title"></p>
+      <p class="small">プレイヤーで再生・シークして位置を決め、「現在位置」を押すか、直接入力してください（HH:MM:SS / MM:SS / 秒数）。</p>
+      <div class="edit-row">
+        <label>開始 <input id="edit-start" type="text" inputmode="decimal" placeholder="0:00"></label>
+        <button id="btn-set-start" type="button">現在位置を開始に</button>
+      </div>
+      <div class="edit-row">
+        <label>終了 <input id="edit-end" type="text" inputmode="decimal" placeholder="0:30"></label>
+        <button id="btn-set-end" type="button">現在位置を終了に</button>
+      </div>
+      <p class="small">現在の再生位置: <span id="edit-current-time">0:00</span><span id="edit-duration"></span></p>
+      <p id="edit-error" class="error" role="alert"></p>
+      <div class="edit-actions">
+        <button id="btn-edit-preview" type="button">区間をプレビュー</button>
+        <button id="btn-edit-save" type="button" class="primary">保存</button>
+        <button id="btn-edit-cancel" type="button">キャンセル</button>
+      </div>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button id="tab-clips" type="button" role="tab" aria-selected="true">クリップ <span id="count-clips">0</span></button>
+      <button id="tab-drafts" type="button" role="tab" aria-selected="false">下書き <span id="count-drafts">0</span></button>
+      <span class="tabs-spacer"></span>
+      <button id="btn-play-all" type="button" class="primary"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-play"></use></svg>すべて再生</button>
+    </div>
+
+    <div id="selection-bar" hidden>
+      <span id="selection-count"></span>
+      <button id="btn-play-selected" type="button">選択したクリップを再生</button>
+      <button id="btn-delete-selected" type="button" class="danger">選択を削除</button>
+      <button id="btn-clear-selection" type="button">選択解除</button>
+    </div>
+
+    <ul id="clip-list" class="item-list"></ul>
+    <ul id="draft-list" class="item-list" hidden></ul>
+    <p id="empty-clips" class="empty">クリップがありません。下書きから区間を設定してください。</p>
+    <p id="empty-drafts" class="empty" hidden>下書きがありません。拡張機能でYouTube動画を登録してください。</p>
+
+    <form id="manual-add" class="manual-add">
+      <label for="manual-url">URLを手動で追加（下書きへ）</label>
+      <div class="manual-row">
+        <input id="manual-url" type="url" placeholder="https://www.youtube.com/watch?v=...">
+        <button type="submit">追加</button>
+      </div>
+    </form>
+
+    <div class="data-actions" aria-label="データ操作">
+      <span id="ext-status" class="ext-status" title="拡張機能との接続状態"><span class="dot"></span><span id="ext-status-text">拡張機能 未接続</span></span>
+      <button id="btn-export" type="button">JSONエクスポート</button>
+      <button id="btn-import" type="button">JSONインポート</button>
+      <input id="file-import" type="file" accept="application/json,.json" hidden>
+    </div>
+  </section>
+</main>
+
+<dialog id="import-dialog">
+  <h2>JSONインポート</h2>
+  <p id="import-summary"></p>
+  <div id="import-duplicates"></div>
+  <label><input type="radio" name="import-mode" value="merge" checked> 既存データへ統合する</label>
+  <label><input type="radio" name="import-mode" value="replace"> 既存データを置き換える（下書きと受信履歴は保持されます）</label>
+  <label id="import-skip-row"><input type="checkbox" id="import-skip-duplicates" checked> 重複候補をスキップする</label>
+  <div class="edit-actions">
+    <button id="btn-import-confirm" type="button" class="primary">インポート</button>
+    <button id="btn-import-cancel" type="button">キャンセル</button>
+  </div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
