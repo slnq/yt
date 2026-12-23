@@ -4,6 +4,18 @@
 //   1カラム（狭い画面・スマホ幅）→ 動画プレイヤーのすぐ下、タイトルの上
 // ポップアップは廃止し、開始/終了の「今で設定」と登録をここで行う。
 (() => {
+  // 拡張機能が再読み込み/更新されると、開いたままのタブのパネルは孤児化し、
+  // chrome.* 呼び出しが同期的に "Extension context invalidated" を投げる。
+  // .catch() では拾えないため、必ずこのヘルパー経由で呼ぶ。
+  function contextAlive() {
+    try { return !!chrome.runtime?.id; } catch { return false; }
+  }
+  async function safeSendMessage(msg) {
+    if (!contextAlive()) return null;
+    try { return await chrome.runtime.sendMessage(msg); } catch { return null; }
+  }
+  const RELOAD_NOTE = '拡張機能が更新されました。ページを再読み込みしてください。';
+
   'use strict';
   if (window.__ytcpPanelInstalled) return;
   window.__ytcpPanelInstalled = true;
@@ -274,14 +286,10 @@
   });
 
   async function refreshPendingNote() {
-    try {
-      const res = await chrome.runtime.sendMessage({ type: 'get-status' });
-      if (!res?.siteUrl) {
-        setStatus('サイトURLが未設定です。拡張機能のオプションで区間プレイヤーのURLを設定してください（登録はそれまで保持されます）。');
-      } else if (res.pending > 0) {
-        setStatus(`未送信の登録が${res.pending}件あります。区間プレイヤーを開くと送られます。`);
-      }
-    } catch { /* 拡張機能が再読込中などは無視 */ }
+    const res = await safeSendMessage({ type: 'get-status' });
+    if (res?.pending > 0) {
+      setStatus(`未送信の登録が${res.pending}件あります。区間プレイヤーを開くと送られます。`);
+    }
   }
 
   $('btn-register').addEventListener('click', async () => {
@@ -292,20 +300,23 @@
     const label = btn.textContent;
     btn.textContent = '登録中…';
     try {
-      const res = await chrome.runtime.sendMessage({
+      if (!contextAlive()) { setStatus(RELOAD_NOTE, true); return; }
+      const res = await safeSendMessage({
         type: 'register-url',
         url: location.href,
         title: document.title,
         range,
       });
-      if (res?.ok) {
+      if (!res) {
+        setStatus(RELOAD_NOTE, true);
+      } else if (res.ok) {
         setStatus(range
           ? `追加しました ✓（${formatTimeInput(range.startTime)} – ${formatTimeInput(range.endTime)}）`
           : 'プレイヤーに追加しました ✓');
         $('range-start').value = '';
         $('range-end').value = '';
       } else {
-        setStatus(`失敗: ${res?.error ?? '不明'}`, true);
+        setStatus(`失敗: ${res.error ?? '不明'}`, true);
       }
     } catch (err) {
       setStatus(`失敗: ${err.message}`, true);
@@ -316,8 +327,10 @@
     }
   });
 
-  $('btn-open-site').addEventListener('click', () => {
-    chrome.runtime.sendMessage({ type: 'open-site' }).catch(() => {});
+  $('btn-open-site').addEventListener('click', async () => {
+    if (!contextAlive() || !(await safeSendMessage({ type: 'open-site' }))) {
+      setStatus(RELOAD_NOTE, true);
+    }
   });
 
   // 折りたたみ（常駐が邪魔なとき用。状態は保持）
@@ -327,13 +340,20 @@
     $('btn-collapse').textContent = collapsed ? '＋' : '−';
     $('btn-collapse').title = collapsed ? '開く' : '折りたたむ';
   }
-  chrome.storage.local.get(COLLAPSE_KEY).then(data => {
-    setCollapsed(data[COLLAPSE_KEY] === true);
-  }).catch(() => {});
+  if (contextAlive()) {
+    try {
+      chrome.storage.local.get(COLLAPSE_KEY).then(data => {
+        setCollapsed(data[COLLAPSE_KEY] === true);
+      }).catch(() => {});
+    } catch { /* 孤児化したパネルでは無視 */ }
+  }
   $('btn-collapse').addEventListener('click', () => {
     const collapsed = !$('panel-body').hidden;
     setCollapsed(collapsed);
-    chrome.storage.local.set({ [COLLAPSE_KEY]: collapsed }).catch(() => {});
+    if (contextAlive()) {
+      try { chrome.storage.local.set({ [COLLAPSE_KEY]: collapsed }).catch(() => {}); }
+      catch { /* 孤児化したパネルでは無視 */ }
+    }
   });
 
   // ツールバーアイコンを押したらパネルへスクロールして目立たせる

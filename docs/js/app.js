@@ -35,6 +35,7 @@ let incomingFadeInEff = null;
 // ユーザーが再生を意図しているか。背面でブラウザに止められた場合の自動再開判定に使う。
 let intendedPlaying = false;
 let lastPlayRetryAt = 0;
+let loadStartedAt = 0; // 直近のloadClip開始時刻（自動再生ブロック判定用）
 
 let appState = 'IDLE';          // IDLE LOADING PLAYING PAUSED BUFFERING TRANSITIONING STOPPED ERROR
 let queue = null;
@@ -187,6 +188,11 @@ function onPlayerStateChange(deckIndex, e) {
       // 背面でブラウザに止められた: 一時停止扱いにせず再開を試みる
       pausedInBackground = true;
       try { player.playVideo(); } catch { /* noop */ }
+    } else if (intendedPlaying && Date.now() - loadStartedAt < 4000) {
+      // 開始直後に止まった: 自動再生ブロックの可能性が高い。
+      // 再生意図は保持し、案内を出す（もう一度押せば操作起点で再生できる）。
+      setState('PAUSED');
+      $('autoplay-hint').hidden = false;
     } else {
       intendedPlaying = false; // 前面での一時停止はユーザーの意思として尊重
       setState('PAUSED');
@@ -218,6 +224,7 @@ function onPlayerError(deckIndex, e) {
  */
 async function loadClip(clip, { autoplay = true, crossfade = null } = {}) {
   const gen = ++generation;
+  loadStartedAt = Date.now();
   intendedPlaying = autoplay;
   const prevClip = currentClip;
   const prevPlayer = player;
@@ -448,7 +455,9 @@ function monitorTick() {
   }
   applyOutgoingVolume();
   if (intendedPlaying && (code === 2 || code === 5 || code === -1) &&
-      appState !== 'STOPPED' && Date.now() - lastPlayRetryAt > 1000) {
+      appState !== 'STOPPED' &&
+      (document.hidden || appState === 'LOADING' || appState === 'BUFFERING') &&
+      Date.now() - lastPlayRetryAt > 1000) {
     lastPlayRetryAt = Date.now();
     try { player.playVideo(); } catch { /* noop */ }
   }
@@ -1107,6 +1116,7 @@ function adjustDesktopOnPhone() {
   setInterval(() => postToExtension({ type: 'ready' }), 5000);
   reflectDeckZIndex();
   setupMediaSession();
+  ensureDeck(0).catch(() => {}); // 初回再生を操作起点のまま開始できるよう先読み
   adjustDesktopOnPhone();
   window.addEventListener('resize', adjustDesktopOnPhone);
   window.addEventListener('orientationchange', () => setTimeout(adjustDesktopOnPhone, 300));

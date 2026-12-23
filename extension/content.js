@@ -18,9 +18,14 @@
     post({ type: 'hello' });
   }
 
+  function contextAlive() {
+    try { return !!chrome.runtime?.id; } catch { return false; }
+  }
+
   async function sendPending() {
-    if (!siteReady) return;
-    const all = await chrome.storage.local.get(null);
+    if (!siteReady || !contextAlive()) return;
+    let all;
+    try { all = await chrome.storage.local.get(null); } catch { return; }
     const now = Date.now();
     for (const [key, record] of Object.entries(all)) {
       if (!key.startsWith(PENDING_PREFIX) || !record?.id) continue;
@@ -40,7 +45,9 @@
     } else if (data.type === 'ack') {
       if (typeof data.id !== 'string') return;
       // 受領確認のあった登録IDのキーだけを削除する（2.3 手順9 / 2.4）
-      await chrome.storage.local.remove(`${PENDING_PREFIX}${data.id}`);
+      if (!contextAlive()) return;
+      try { await chrome.storage.local.remove(`${PENDING_PREFIX}${data.id}`); }
+      catch { return; }
       lastSentAt.delete(data.id);
     }
   });
@@ -57,7 +64,10 @@
   // 起動順序が前後しても取りこぼさないよう、応答があるまで問い合わせを繰り返す。
   // 接続後もハートビートとして定期送信し、ack未着分を再送する（サイト側で重複排除）。
   hello();
-  setInterval(() => {
+  const heartbeat = setInterval(() => {
+    // 拡張機能の再読み込みで孤児化したら、hello連送を止めて静かに退場する
+    // （新しいContent Scriptはページ再読み込み時に入る）。
+    if (!contextAlive()) { clearInterval(heartbeat); return; }
     hello();
     if (siteReady) sendPending();
   }, 5000);
