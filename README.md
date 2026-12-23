@@ -26,8 +26,7 @@ youtube-clip-player/
 
 ## 公開URL
 
-**[https://yt-clip-player.pages.dev/](https://slnq.github.io/yt/)** （Cloudflare Pages、2026-12-23公開。noindex設定済み）
-再デプロイは `python3 deploy.py`（MuseのCloudflare接続を使用）。
+**https://slnq.github.io/yt/** 
 ライブラリは各ブラウザのIndexedDBに保存されるため、URLを知っている人が開いても他人のデータは見えない。
 
 ## セットアップ
